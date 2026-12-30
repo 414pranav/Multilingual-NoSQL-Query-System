@@ -1,3 +1,4 @@
+
 """Grounded natural-language response generation in the user's language.
 
 Generates concise, factual summaries strictly from the actual MongoDB results.
@@ -51,7 +52,9 @@ def generate_answer(
 ) -> Optional[str]:
     """Summarize actual MongoDB results briefly in the user's language."""
     lang = response_language or detect_language(question)
-    lang_label = _LANGUAGE_LABELS.get(lang, "the exact same language as the user's question")
+    lang_label = _LANGUAGE_LABELS.get(
+        lang, "the exact same language as the user's question"
+    )
     effective_count = total_count if total_count is not None else len(results)
     note_line = f"Additional factual note: {explanation}\n" if explanation else ""
 
@@ -71,9 +74,15 @@ def generate_answer(
         f"Query results JSON: {_results_preview(results)}\n"
         "Answer:"
     )
+
     try:
         response = requests.post(
             settings.ollama_url,
+            headers=(
+                {"Authorization": f"Bearer {settings.ollama_api_key}"}
+                if settings.ollama_api_key
+                else {}
+            ),
             json={
                 "model": settings.ollama_model,
                 "prompt": prompt,
@@ -89,6 +98,7 @@ def generate_answer(
         response.raise_for_status()
         answer = str(response.json().get("response", "")).strip()
         return answer[:2000] if answer else None
+
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         logger.warning("Answer generation unavailable: %s", type(exc).__name__)
         return None
@@ -111,10 +121,15 @@ def grounded_fallback_answer(
 ) -> str:
     """Provide a factual, localized fallback summary derived strictly from DB results."""
     lang = response_language or detect_language(question)
+
     is_mr = lang in ("mr", "mr-en") or (
         bool(re.search(r"[\u0900-\u097f]", question))
-        and any(m in question.lower() for m in ("सर्व", "दाखवा", "आहे", "विद्यार्थ्य", "मिळाले", "किती"))
+        and any(
+            m in question.lower()
+            for m in ("सर्व", "दाखवा", "आहे", "विद्यार्थ्य", "मिळाले", "किती")
+        )
     )
+
     is_hi = (not is_mr) and (
         lang in ("hi", "hi-en") or bool(re.search(r"[\u0900-\u097f]", question))
     )
@@ -123,24 +138,32 @@ def grounded_fallback_answer(
         value: Any = 0
         if results and isinstance(results[0], dict):
             value = results[0].get("count", 0)
+
         if is_mr:
             text = f"एकूण नोंदी: {value}."
         elif is_hi:
             text = f"कुल रिकॉर्ड: {value}।"
         else:
             text = f"Total matching records: {value}."
+
     elif operation in {"sum", "avg", "min", "max"}:
         if results and isinstance(results[0], dict):
             metric_key, metric_val = next(iter(results[0].items()))
+
             if metric_val is None:
                 text = (
                     "कोणतीही जुळणारी माहिती आढळली नाही."
                     if is_mr
-                    else ("कोई मिलता-जुलता रिकॉर्ड नहीं मिला।" if is_hi else "No matching records found.")
+                    else (
+                        "कोई मिलता-जुलता रिकॉर्ड नहीं मिला।"
+                        if is_hi
+                        else "No matching records found."
+                    )
                 )
             else:
                 formatted = _format_scalar(metric_val)
                 label = metric_key.replace("_", " ")
+
                 if is_mr:
                     text = f"{label}: {formatted}."
                 elif is_hi:
@@ -151,8 +174,13 @@ def grounded_fallback_answer(
             text = (
                 "कोणतीही जुळणारी माहिती आढळली नाही."
                 if is_mr
-                else ("कोई मिलता-जुलता रिकॉर्ड नहीं मिला।" if is_hi else "No matching records found.")
+                else (
+                    "कोई मिलता-जुलता रिकॉर्ड नहीं मिला।"
+                    if is_hi
+                    else "No matching records found."
+                )
             )
+
     elif operation == "group":
         if not results:
             if is_mr:
@@ -163,25 +191,39 @@ def grounded_fallback_answer(
                 text = "No matching groups found."
         else:
             summaries = []
+
             for row in results[:5]:
                 if not isinstance(row, dict):
                     continue
+
                 metric_key = next(
-                    (key for key in row if key not in {"_id", "count", "matched_count"}),
+                    (
+                        key
+                        for key in row
+                        if key not in {"_id", "count", "matched_count"}
+                    ),
                     "count" if "count" in row else None,
                 )
+
                 group_key = row.get("_id")
+
                 if metric_key is not None and group_key is not None:
-                    summaries.append(f"{group_key}: {_format_scalar(row[metric_key])}")
+                    summaries.append(
+                        f"{group_key}: {_format_scalar(row[metric_key])}"
+                    )
+
             details = "; ".join(summaries)
+
             if is_mr:
                 text = f"गटनिहाय निकाल: {details}."
             elif is_hi:
                 text = f"समूह के अनुसार परिणाम: {details}।"
             else:
                 text = f"Grouped results: {details}."
+
     else:
         count = len(results)
+
         if count == 0:
             if is_mr:
                 text = "कोणतेही जुळणारे रेकॉर्ड मिळाले नाहीत."
@@ -198,4 +240,5 @@ def grounded_fallback_answer(
 
     if explanation:
         text = f"{text} ({explanation})"
+
     return text

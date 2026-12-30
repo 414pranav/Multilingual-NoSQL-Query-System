@@ -28,6 +28,7 @@ class Settings:
 
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    ollama_api_key: str = os.getenv("OLLAMA_API_KEY", "")
     ollama_timeout_seconds: int = _get_int("OLLAMA_TIMEOUT_SECONDS", 120)
     ollama_fast_timeout_seconds: int = _get_int("OLLAMA_FAST_TIMEOUT_SECONDS", 20)
     ollama_num_ctx: int = _get_int("OLLAMA_NUM_CTX", 2048)

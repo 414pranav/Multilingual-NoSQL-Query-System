@@ -1,3 +1,4 @@
+
 """LLM-first structured MongoDB query planner.
 
 Converts natural-language questions (English, Marathi, Hindi, Hinglish, mixed)
@@ -104,8 +105,6 @@ def _build_prompt_schema_context(
             prompt_schemas[name] = _compact_schema_entry(schemas[name])
             validation_schemas[name] = schemas[name]
 
-    # Always make canonical definitions available for validator lookup if the model
-    # references an allowlisted collection outside the top-K retrieved subset.
     for name in ALLOWED_COLLECTIONS:
         validation_schemas.setdefault(name, schemas[name])
 
@@ -116,7 +115,8 @@ def _build_prompt_schema_context(
             "to": f"{r['to']['collection']}.{r['to']['field']}",
         }
         for r in relationships_for_collections(included_names)
-        if r["from"]["collection"] in included_names and r["to"]["collection"] in included_names
+        if r["from"]["collection"] in included_names
+        and r["to"]["collection"] in included_names
     ]
     prompt_payload: dict[str, Any] = {
         "collections": prompt_schemas,
@@ -194,6 +194,11 @@ def generate_structured_plan(
         try:
             response = requests.post(
                 settings.ollama_url,
+                headers=(
+                    {"Authorization": f"Bearer {settings.ollama_api_key}"}
+                    if settings.ollama_api_key
+                    else {}
+                ),
                 json={
                     "model": settings.ollama_model,
                     "prompt": prompt + retry_note,

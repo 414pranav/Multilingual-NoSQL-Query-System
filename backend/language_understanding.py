@@ -175,6 +175,11 @@ def llm_semantic_hint(question: str, timeout_seconds: Optional[int] = None) -> O
     try:
         response = requests.post(
             settings.ollama_url,
+            headers=(
+                {"Authorization": f"Bearer {settings.ollama_api_key}"}
+                if settings.ollama_api_key
+                else {}
+                ),
             json={
                 "model": settings.ollama_model,
                 "prompt": prompt,
