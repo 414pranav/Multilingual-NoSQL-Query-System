@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 
 
-API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
+API_URL = st.secrets.get("API_URL", os.getenv("API_URL", "http://127.0.0.1:8000")).rstrip("/")
 
 NAV_PAGES = ["Dashboard", "Query History", "Statistics", "Schema Explorer"]
 MAX_LOAD_ALL_ROWS = 10000
