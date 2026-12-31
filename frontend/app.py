@@ -355,8 +355,9 @@ def dashboard() -> None:
                 key=f"ex_{idx}",
                 use_container_width=True
             ):
-                st.session_state.query_input = sample_q
-                st.rerun()
+                st.session_state.last_submitted_question = sample_q
+                st.session_state.last_result = None
+                execute_question(sample_q)
 
     # Query input
     with st.form("query_form", clear_on_submit=True):
@@ -377,7 +378,13 @@ def dashboard() -> None:
         if not question.strip():
             st.warning("Please enter a question.")
         else:
+            st.session_state.last_submitted_question = question.strip()
             execute_question(question)
+
+    # Show the submitted question separately from the input field.
+    if st.session_state.get("last_submitted_question"):
+        st.markdown("### Your Question")
+        st.info(st.session_state.last_submitted_question)
 
     # Display latest result
     if st.session_state.last_result is not None:
