@@ -355,24 +355,10 @@ def dashboard() -> None:
                 key=f"ex_{idx}",
                 use_container_width=True
             ):
-                st.session_state.question_draft = sample_q
-                st.session_state.auto_run_question = True
+                st.session_state.query_input = sample_q
                 st.rerun()
 
-    # Run a question selected from examples or query history.
-    if st.session_state.auto_run_question:
-        q_to_run = st.session_state.question_draft.strip()
-
-        st.session_state.auto_run_question = False
-        st.session_state.question_draft = ""
-
-        if q_to_run:
-            execute_question(q_to_run)
-
-        # Clear the input before creating the input widget.
-        st.session_state.query_input = ""
-
-    # Query input form
+    # Query input
     with st.form("query_form", clear_on_submit=True):
 
         question = st.text_input(
@@ -387,17 +373,15 @@ def dashboard() -> None:
             use_container_width=True
         )
 
-    # Process a manually submitted question.
     if submit:
         if not question.strip():
             st.warning("Please enter a question.")
         else:
             execute_question(question)
 
-    # Display only the latest successful result.
+    # Display latest result
     if st.session_state.last_result is not None:
         render_result(st.session_state.last_result)
-
 def query_history() -> None:
     st.title("Query History")
 
