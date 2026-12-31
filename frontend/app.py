@@ -88,21 +88,38 @@ def result_to_dataframe(data: dict[str, Any]) -> pd.DataFrame:
 
 
 def execute_question(question: str) -> None:
+    # Clear the previous result before processing a new question.
+    st.session_state.last_result = None
+
     with st.spinner("Understanding question, retrieving schema, and querying MongoDB..."):
         try:
-            response = api_request("POST", "/ask", json={"question": question.strip()})
+            response = api_request(
+                "POST",
+                "/ask",
+                json={"question": question.strip()}
+            )
+
             if response.status_code == 200:
                 st.session_state.last_result = response.json()
+
             elif response.status_code == 401:
                 st.session_state.access_token = None
                 st.error("Session expired. Please login again.")
                 st.rerun()
+
             else:
-                st.error(safe_error_detail(response, "The query could not be processed."))
+                st.error(
+                    safe_error_detail(
+                        response,
+                        "The query could not be processed."
+                    )
+                )
+
         except requests.RequestException:
-            st.error(f"Cannot reach the backend API at {API_URL}. Make sure FastAPI is running.")
-
-
+            st.error(
+                f"Cannot reach the backend API at {API_URL}. "
+                "Please check the backend connection."
+            )
 def request_result_page(data: dict[str, Any], offset: int) -> dict[str, Any] | None:
     pagination = data.get("pagination") or {}
     try:
@@ -324,44 +341,62 @@ def render_result(data: dict[str, Any]) -> None:
 def dashboard() -> None:
     st.title("Natural Language Query Dashboard")
     st.caption(
-        "Ask questions naturally about students, teachers, courses, attendance, fees, and exams."
+        "Ask questions naturally about students, teachers, courses, "
+        "attendance, fees, and exams."
     )
 
+    # Example questions
     with st.expander("Try example questions"):
         cols = st.columns(2)
+
         for idx, (lang_tag, sample_q) in enumerate(EXAMPLE_QUESTIONS):
-            if cols[idx % 2].button(f"[{lang_tag}] {sample_q}", key=f"ex_{idx}", use_container_width=True):
+            if cols[idx % 2].button(
+                f"[{lang_tag}] {sample_q}",
+                key=f"ex_{idx}",
+                use_container_width=True
+            ):
                 st.session_state.question_draft = sample_q
                 st.session_state.auto_run_question = True
                 st.rerun()
 
-    if st.session_state.auto_run_question and st.session_state.question_draft.strip():
+    # Run a question selected from examples or query history.
+    if st.session_state.auto_run_question:
         q_to_run = st.session_state.question_draft.strip()
-        st.session_state.auto_run_question = False
-        execute_question(q_to_run)
 
+        st.session_state.auto_run_question = False
+        st.session_state.question_draft = ""
+
+        if q_to_run:
+            execute_question(q_to_run)
+
+        # Clear the input before creating the input widget.
+        st.session_state.query_input = ""
+
+    # Query input form
     with st.form("query_form", clear_on_submit=True):
 
         question = st.text_input(
-        "Enter your question",
-        placeholder="Example: show all students",
-        key="query_input"
-    )
+            "Enter your question",
+            placeholder="Example: show all students",
+            key="query_input"
+        )
 
-    submit = st.form_submit_button(
-        "Generate Query",
-        use_container_width=True
-    )
-    if submitted:
-        st.session_state.question_draft = question
+        submit = st.form_submit_button(
+            "Generate Query",
+            type="primary",
+            use_container_width=True
+        )
+
+    # Process a manually submitted question.
+    if submit:
         if not question.strip():
             st.warning("Please enter a question.")
         else:
             execute_question(question)
 
+    # Display only the latest successful result.
     if st.session_state.last_result is not None:
         render_result(st.session_state.last_result)
-
 
 def query_history() -> None:
     st.title("Query History")
