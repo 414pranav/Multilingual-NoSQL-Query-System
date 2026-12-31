@@ -340,16 +340,18 @@ def dashboard() -> None:
         st.session_state.auto_run_question = False
         execute_question(q_to_run)
 
-    with st.form("query_form"):
-        question = st.text_area(
-            "Your question (English / मराठी / हिंदी / Hinglish / Mixed)",
-            value=st.session_state.question_draft,
-            placeholder="e.g., Find students whose attendance is below 75 percent",
-            height=100,
-            max_chars=500,
-        )
-        submitted = st.form_submit_button("Run Query", type="primary", use_container_width=True)
+    with st.form("query_form", clear_on_submit=True):
 
+        question = st.text_input(
+        "Enter your question",
+        placeholder="Example: show all students",
+        key="query_input"
+    )
+
+    submit = st.form_submit_button(
+        "Generate Query",
+        use_container_width=True
+    )
     if submitted:
         st.session_state.question_draft = question
         if not question.strip():
